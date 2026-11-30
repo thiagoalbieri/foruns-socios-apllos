@@ -47,6 +47,7 @@ nav.tabs a{padding:8px 14px;border-radius:999px;color:var(--muted);text-decorati
 nav.tabs a[aria-current="page"]{background:var(--accent);color:var(--on-accent)}
 nav.tabs a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
 section.view{display:grid;gap:24px}
+[hidden]{display:none!important}
 .banner{border:1px solid var(--line);background:var(--sunk);border-radius:var(--r);padding:12px 16px;font-size:14px}
 .banner.warn{border-color:var(--warn);color:var(--fg)}
 .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
@@ -102,6 +103,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .grid7 .dw{color:var(--muted);text-align:center;font-weight:600;padding-bottom:2px}
 .day{min-height:34px;border-radius:5px;padding:2px 3px;display:grid;align-content:start;gap:2px;background:var(--bg)}
 .day.out{background:transparent}
+.day.off{background:repeating-linear-gradient(135deg,var(--bg) 0 4px,var(--line) 4px 5px)}
+.day.off .n{text-decoration:line-through}
 .day .n{color:var(--muted)}
 .day .ev{height:6px;border-radius:3px;background:var(--fc)}
 .agenda{display:grid;gap:6px}
@@ -115,6 +118,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="agenda.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -137,7 +141,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div><b>Por que fóruns fixos</b><span class="muted">Decisão recorrente com dono e data evita que assuntos de sócio fiquem para o corredor ou para a próxima crise.</span></div>
     <div><b>Como votar</b><span class="muted">Entre pelo seu link pessoal, marque em cada fórum a frequência, o dia, o horário e quem deve conduzir. Você pode mudar o voto até o fechamento.</span></div>
     <div><b>Como se apura</b><span class="muted">Vence a opção com mais votos em cada pergunta. Empate na frequência fica com a menor frequência e é sinalizado para decisão na reunião geral.</span></div>
-    <div><b>Como vira calendário</b><span class="muted">Os fóruns campeões entram no calendário dos próximos 12 meses. Se dois caem no mesmo dia e horário, o de menor frequência passa para o próximo dia útil. Trimestrais caem em jan, abr, jul e out; semestrais em jan e jul; anuais em outubro.</span></div>
+    <div><b>Como vira calendário</b><span class="muted">Os fóruns campeões entram no calendário dos próximos 12 meses, no máximo um por dia. Nada cai em feriado, emenda ou nas férias de janeiro; quem cairia num desses dias vai para o dia útil livre mais próximo. Os trimestrais são espalhados entre os meses do trimestre para não se acumularem.</span></div>
   </div>
 
   <div class="who">
@@ -170,7 +174,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <section class="view" id="v-calendario" hidden>
   <div class="controls">
-    <div style="display:grid;gap:4px;flex:1 1 300px"><h2>Calendário dos fóruns</h2><p class="muted">Distribuição dos fóruns campeões. Feriados não são considerados; ajuste pontual na agenda corporativa.</p></div>
+    <div style="display:grid;gap:4px;flex:1 1 300px"><h2>Calendário dos fóruns</h2><p class="muted">Distribuição dos fóruns campeões, no máximo um por dia. Feriados de São Paulo, emendas e as duas primeiras semanas de janeiro (férias) ficam livres; dias hachurados não recebem fórum.</p></div>
     <label class="f">Início
       <select id="inicio"></select>
     </label>
@@ -183,38 +187,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </div>
 
 <script>
-const FORUNS = [
-  {id:"alocacao", nome:"Alocação", cor:"--f1",
-   proposito:"Quem está em qual projeto, quem está disponível e o que entra nas próximas semanas.",
-   pauta:["Alocação por projeto e por pessoa","Bancada e disponibilidade","Novas demandas e conflitos de agenda","Necessidade de contratação ou de parceiros"]},
-  {id:"pipe", nome:"Pipe de sócio", cor:"--f2",
-   proposito:"As oportunidades de cada sócio, onde estão travadas e que apoio precisam para fechar.",
-   pauta:["Oportunidades por sócio e por cliente","Propostas em elaboração e prazos","Previsão de fechamento e receita","Apoio técnico e comercial entre sócios"]},
-  {id:"geral", nome:"Reunião geral de sócios", sub:"Inovação e estratégia", cor:"--f3",
-   proposito:"A direção da Apllos: ofertas, parcerias, investimentos e as decisões que envolvem todos os sócios.",
-   pauta:["Estratégia e prioridades do período","Novas ofertas, aceleradores e inovação","Parcerias e posicionamento de mercado","Decisões que pedem consenso dos sócios"]},
-  {id:"financeiro", nome:"Resultado financeiro e indicadores", cor:"--f4",
-   proposito:"Como a empresa está performando e onde agir: resultado, margem, caixa e utilização.",
-   pauta:["Faturamento, margem e resultado","Caixa e recebíveis","Margem por projeto e por cliente","Indicadores de utilização e de produtividade"]},
-  {id:"rh", nome:"Avaliação e RH", sub:"Aumentos e promoções", cor:"--f5",
-   proposito:"As decisões sobre pessoas: ciclos de avaliação, aumentos, promoções e movimentações.",
-   pauta:["Ciclo de avaliação de desempenho","Aumentos, promoções e enquadramento","Contratações e desligamentos","Planos de desenvolvimento"]},
-  {id:"planejamento", nome:"Planejamento financeiro do próximo ano", sub:"Orçamento", cor:"--f6",
-   proposito:"O orçamento do ano seguinte: metas de receita, custos, investimentos e a divisão das metas entre os sócios.",
-   pauta:["Metas de faturamento e de margem","Orçamento de custos e de despesas","Investimentos em ofertas, pessoas e marketing","Metas por sócio e por frente"]},
-  {id:"marketing", nome:"Marketing, eventos e material de venda", cor:"--f7",
-   proposito:"Como a Apllos aparece no mercado: eventos, conteúdo, cases e o material que apoia as vendas.",
-   pauta:["Calendário de eventos e participações","Cases, conteúdo e redes sociais","Material de venda, propostas e apresentações institucionais","Ações com parceiros (SAP, Databricks e outros)"]},
-  {id:"ti", nome:"TI, LGPD e IA", sub:"Plataformas e segurança", cor:"--f8",
-   proposito:"As regras e as ferramentas da Apllos: proteção de dados, uso de IA no trabalho e nos clientes e as plataformas que usamos.",
-   pauta:["LGPD: dados de clientes e de colaboradores, incidentes e contratos","Uso de IA: políticas, ferramentas aprovadas e cuidados com dados de clientes","Plataformas e licenças: ferramentas internas, custos e acessos","Segurança da informação e exigências de clientes"]},
-];
-const FREQ = [["semanal","Semanal"],["quinzenal","Quinzenal"],["mensal","Mensal"],["trimestral","Trimestral"],["semestral","Semestral"],["anual","Anual"]];
-const ORDEM_FREQ = {anual:0, semestral:1, trimestral:2, mensal:3, quinzenal:4, semanal:5};      // menor primeiro
-const DIAS = [["1","Segunda"],["2","Terça"],["3","Quarta"],["4","Quinta"],["5","Sexta"]];
-const HORARIOS = ["08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00"].map(h => [h, h.replace(":00","h")]);
-const SEMANAS = [["1","1ª semana"],["2","2ª semana"],["3","3ª semana"],["4","4ª semana"],["5","Última semana"]];
-const MESES_Q = [0,3,6,9], MESES_S = [0,6], MES_A = 9;   // anual em outubro: planeja o ano seguinte
+const {FORUNS, FREQ, ORDEM_FREQ, DIAS, HORARIOS, SEMANAS, iso} = window.AF;
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -317,29 +290,7 @@ $("#salvar").addEventListener("click", async () => {
 });
 
 /* ───── apuração ───── */
-function conta(lista){ const c = {}; for (const x of lista) if (x) c[x] = (c[x]||0) + 1; return c; }
-function campeao(c, desempate){
-  const ks = Object.keys(c); if (!ks.length) return {v:"", empate:false};
-  const max = Math.max(...ks.map(k => c[k])); let top = ks.filter(k => c[k] === max);
-  if (desempate) top.sort(desempate);
-  return {v: top[0], empate: top.length > 1, max};
-}
-function apura(){
-  const out = {};
-  for (const f of FORUNS){
-    const rs = VOTOS.map(v => (v.foruns || {})[f.id] || {});
-    const cf = conta(rs.map(r => r.freq)), cd = conta(rs.map(r => r.dia)), cp = conta(rs.map(r => r.horario)),
-          cs = conta(rs.map(r => r.semana)), cl = conta(rs.map(r => r.lider));
-    out[f.id] = {
-      cf, cl,
-      freq: campeao(cf, (a,b) => ORDEM_FREQ[a] - ORDEM_FREQ[b]),
-      dia: campeao(cd, (a,b) => a - b), horario: campeao(cp, (a,b) => a < b ? -1 : 1),
-      semana: campeao(cs, (a,b) => a - b), lider: campeao(cl),
-      comentarios: VOTOS.map(v => ({nome: v.nome, t: ((v.foruns||{})[f.id]||{}).comentario})).filter(x => x.t),
-    };
-  }
-  return out;
-}
+function apura(){ return AF.apura(VOTOS); }
 function nomeSocio(id){ const s = SOCIOS.find(x => x.id === id); return s ? s.nome : (id || "—"); }
 
 function renderResultado(){
@@ -382,47 +333,7 @@ function iniciais(){
   sel.value = salvo && [...sel.options].some(o => o.value === salvo) ? salvo : padrao.getFullYear() + "-" + (padrao.getMonth()+1);
   sel.addEventListener("change", () => { store.set("forum-inicio", sel.value); renderCalendario(); });
 }
-function nthWeekday(ano, mes, dow, n){        // n=5 → última
-  if (n >= 5){ const d = new Date(ano, mes+1, 0); while (d.getDay() !== dow) d.setDate(d.getDate()-1); return d; }
-  const d = new Date(ano, mes, 1); while (d.getDay() !== dow) d.setDate(d.getDate()+1); d.setDate(d.getDate() + 7*(n-1));
-  return d.getMonth() === mes ? d : null;
-}
-const iso = d => d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
-function proximoUtil(d){ const x = new Date(d); do { x.setDate(x.getDate()+1) } while (x.getDay() === 0 || x.getDay() === 6); return x; }
-
-function agenda(){
-  const A = apura(); const [ay, am] = $("#inicio").value.split("-").map(Number);
-  const ini = new Date(ay, am-1, 1), fim = new Date(ay, am-1+12, 0);
-  const regras = FORUNS.filter(f => A[f.id].freq.v).map(f => ({f, freq: A[f.id].freq.v, dow: Number(A[f.id].dia.v || 1),
-    per: A[f.id].horario.v || "09:00", sem: Number(A[f.id].semana.v || 1), lider: A[f.id].lider.v}));
-  // menos frequente cede: aloca primeiro os mais frequentes (fixos) e desloca os demais
-  regras.sort((a,b) => ORDEM_FREQ[b.freq] - ORDEM_FREQ[a.freq]);
-  const ocupado = new Set(), evs = [];
-  for (const r of regras){
-    const datas = [];
-    if (r.freq === "semanal" || r.freq === "quinzenal"){
-      const passo = r.freq === "semanal" ? 7 : 14;
-      const d = new Date(ini); while (d.getDay() !== r.dow) d.setDate(d.getDate()+1);
-      for (; d <= fim; d.setDate(d.getDate()+passo)) datas.push(new Date(d));
-    } else {
-      for (let k = 0; k < 12; k++){
-        const y = ay, m = am-1+k, mm = ((m % 12) + 12) % 12, yy = y + Math.floor(m/12);
-        if (r.freq === "trimestral" && !MESES_Q.includes(mm)) continue;
-        if (r.freq === "semestral" && !MESES_S.includes(mm)) continue;
-        if (r.freq === "anual" && mm !== MES_A) continue;
-        const d = nthWeekday(yy, mm, r.dow, r.sem) || nthWeekday(yy, mm, r.dow, 5); datas.push(d);
-      }
-    }
-    for (let d of datas){
-      let moved = false, tent = 0;
-      while (ocupado.has(iso(d) + r.per) && tent < 10){ d = proximoUtil(d); moved = true; tent++; }
-      ocupado.add(iso(d) + r.per);
-      evs.push({d, f: r.f, per: r.per, moved, lider: r.lider, freq: r.freq});
-    }
-  }
-  evs.sort((a,b) => a.d - b.d || (a.per < b.per ? -1 : 1));
-  return {evs, ini, regras};
-}
+function agenda(){ const [ay, am] = $("#inicio").value.split("-").map(Number); return AF.agenda(apura(), ay, am); }
 
 function renderCalendario(){
   const {evs, ini, regras} = agenda();
@@ -436,16 +347,16 @@ function renderCalendario(){
     let cells = ["S","T","Q","Q","S","S","D"].map(x => `<div class="dw">${x}</div>`).join("");
     for (let i = 0; i < off; i++) cells += `<div class="day out"></div>`;
     for (let d = 1; d <= dias; d++){
-      const key = iso(new Date(yy, mm, d)), es = porDia[key] || [];
-      const tip = es.map(e => `${e.f.nome} (${lbl(HORARIOS,e.per)})`).join(", ");
-      cells += `<div class="day" ${tip ? `title="${esc(tip)}"` : ""}><span class="n">${d}</span>${es.map(e => `<span class="ev" style="--fc:var(${e.f.cor})"></span>`).join("")}</div>`;
+      const dt = new Date(yy, mm, d), key = iso(dt), es = porDia[key] || [], bl = AF.bloqueio(dt);
+      const tip = [bl, ...es.map(e => `${e.f.nome} (${lbl(HORARIOS,e.per)})`)].filter(Boolean).join(", ");
+      cells += `<div class="day${bl ? " off" : ""}" ${tip ? `title="${esc(tip)}"` : ""}><span class="n">${d}</span>${es.map(e => `<span class="ev" style="--fc:var(${e.f.cor})"></span>`).join("")}</div>`;
     }
     h += `<div class="month"><h3>${MESN[mm]} ${yy}</h3><div class="grid7">${cells}</div></div>`;
   }
   $("#meses").innerHTML = evs.length ? h : "";
   const fmt = new Intl.DateTimeFormat("pt-BR", {weekday:"short", day:"2-digit", month:"2-digit", year:"numeric"});
   $("#agenda").innerHTML = evs.map(e => `<div class="ag" style="--fc:var(${e.f.cor})"><span class="d">${fmt.format(e.d)}</span><i aria-hidden="true"></i>
-    <span>${lbl(HORARIOS,e.per)} · ${e.f.nome}${e.lider ? ` · conduz ${esc(nomeSocio(e.lider))}` : ""}${e.moved ? ` <span class="moved">deslocado para evitar choque</span>` : ""}</span></div>`).join("")
+    <span>${lbl(HORARIOS,e.per)} · ${e.f.nome}${e.lider ? ` · conduz ${esc(nomeSocio(e.lider))}` : ""}${e.moved ? ` <span class="moved">${e.motivo === "outro fórum no mesmo dia" ? "deslocado para não dividir o dia com outro fórum" : "deslocado: " + esc(e.motivo)}</span>` : ""}</span></div>`).join("")
     || `<p class="muted">Sem eventos até haver votos de frequência.</p>`;
 }
 
